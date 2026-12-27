@@ -114,7 +114,8 @@ for (const k of ['x', 'github']) if (config[k]) { $(k).href = config[k]; $(k).hi
 
 // Our own coin. ?test=ADDRESS shows any other coin in its place, on a local machine only.
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-const address = [config.token, local && new URLSearchParams(location.search).get('test')].find(isAddress) ?? null;
+const test = local && !config.token && new URLSearchParams(location.search).get('test');
+let address = [config.token, test].find(isAddress) ?? null;
 let coin;
 const cap = (v, short) => money(v, lang, short);
 const plot = chart($('chart'), {
@@ -127,8 +128,10 @@ function paintCoin() {
   $('coinTitle').textContent = w.title; $('coinLead').textContent = w.risk;
   $('coin').hidden = $('coinLive').hidden = !address;
   if (!address) return;
-  $('coinNow').hidden = $('stats').hidden = $('barNow').hidden = !coin; $('coinWait').hidden = coin !== null;
+  $('coinNow').hidden = $('stats').hidden = $('barNow').hidden = !coin; $('coinWait').hidden = coin === undefined || Boolean(coin);
+  $('coinWait').textContent = coin === null ? w.wait : w.unknown;
   if (!coin) return;
+  $('cap').parentElement.hidden = coin.cap === null; $('change').parentElement.hidden = coin.change === null;
   $('cap').textContent = cap(coin.cap); $('change').textContent = percent(coin.change, lang);
   $('barCap').textContent = cap(coin.cap, true); $('barChange').textContent = percent(coin.change, lang);
   $('stats').replaceChildren(...[[w.price, cap(coin.price)], [w.vol, cap(coin.volume)], [w.trades, `${coin.buys.toLocaleString(lang)} / ${coin.sells.toLocaleString(lang)}`], [w.liq, cap(coin.liquidity)]].filter(([, v]) => v).map(([k, v]) => {
@@ -137,7 +140,7 @@ function paintCoin() {
   }));
   plot.draw();
 }
-if (address) {
+function showCoin() {
   $('bar').hidden = false; document.body.classList.add('live');
   $('ca').textContent = address; $('barCa').textContent = `${address.slice(0, 4)}…${address.slice(-4)}`;
   document.querySelectorAll('[data-buy]').forEach((a) => { a.href = `https://pump.fun/coin/${address}`; });
@@ -150,10 +153,20 @@ if (address) {
     };
   });
   follow(address, {
-    onData: (c) => { coin = c; if (!config.token && c) $('sym').textContent = c.symbol; paintCoin(); },
+    onData: (c) => { coin = c; if (test && c) $('sym').textContent = c.symbol; paintCoin(); },
     onLine: (pts) => plot.set(pts),
-    onLost: () => { coin = undefined; plot.set([]); paintCoin(); },
+    onLost: () => { coin = false; plot.set([]); paintCoin(); },
   });
+}
+if (address) showCoin();
+else {
+  // A page opened before the launch picks the address up by itself.
+  const look = async () => {
+    if (address || document.hidden) return;
+    const found = (await fetch('config.js', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''), () => '')).match(/token: '(\w+)'/)?.[1];
+    if (!address && isAddress(found)) { address = found; showCoin(); paintCoin(); }
+  };
+  look(); setInterval(look, 60000);
 }
 
 // 1 of 100 creators, 58.6 of 100 coins

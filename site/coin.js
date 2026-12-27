@@ -1,19 +1,58 @@
-// Live numbers for our own coin. Price and volume from DexScreener, the 24-hour line from GeckoTerminal.
+// Live numbers for our own coin. Jupiter knows a coin seconds after it is created and speaks for its first hour;
+// DexScreener needs a minute or more, runs up to a minute behind, and takes over after that. The line is from GeckoTerminal.
 export const isAddress = (s) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s ?? '');
 const num = (x) => (Number.isFinite(Number(x)) && x !== null && x !== '' ? Number(x) : null);
 
 // A coin can trade in several pools. The busiest one speaks for it; volume and trades are added up.
-export function summary(pairs, address) {
+// `home` is the pool the coin moved to when it left the bonding curve, if we were told.
+export function summary(pairs, address, home) {
   const mine = (Array.isArray(pairs) ? pairs : []).filter((p) => p?.baseToken?.address === address && num(p.priceUsd) > 0);
   if (!mine.length) return null;
-  const main = mine.reduce((a, b) => ((num(b.volume?.h24) ?? 0) > (num(a.volume?.h24) ?? 0) ? b : a));
+  const busiest = (list, span) => list.reduce((a, b) => ((num(b.volume?.[span]) ?? 0) > (num(a.volume?.[span]) ?? 0) ? b : a));
+  let main = mine.find((p) => home && p.pairAddress === home) ?? busiest(mine, 'h24');
+  // A finished bonding curve keeps its last price and a full day of volume. Once trading is livelier elsewhere, it no longer speaks.
+  if (main.dexId === 'pumpfun') main = busiest([main, ...mine], 'm5');
   const sum = (f) => mine.reduce((n, p) => n + (num(f(p)) ?? 0), 0);
   return {
     symbol: String(main.baseToken.symbol ?? '').slice(0, 14), price: num(main.priceUsd), cap: num(main.marketCap) ?? num(main.fdv),
     change: num(main.priceChange?.h24), volume: sum((p) => p.volume?.h24), buys: sum((p) => p.txns?.h24?.buys), sells: sum((p) => p.txns?.h24?.sells),
     liquidity: mine.some((p) => num(p.liquidity?.usd) !== null) ? sum((p) => p.liquidity?.usd) : null, pool: main.pairAddress,
+    born: Math.min(...mine.map((p) => num(p.pairCreatedAt) ?? Infinity)),
   };
 }
+
+// The same answer from Jupiter: undefined when it cannot say, null when it has the coin but nobody traded it.
+// Its liquidity is counted differently from DexScreener's, so it is left out instead of jumping later.
+export function early(list, address) {
+  const c = (Array.isArray(list) ? list : []).find((x) => x?.id === address);
+  if (!c) return undefined;
+  const price = num(c.usdPrice), day = c.stats24h ?? {};
+  if (!(price > 0)) return num(day.numBuys) > 0 ? undefined : null;
+  return {
+    symbol: String(c.symbol ?? '').slice(0, 14), price, cap: num(c.mcap) ?? num(c.fdv), change: num(day.priceChange),
+    volume: (num(day.buyVolume) ?? 0) + (num(day.sellVolume) ?? 0), buys: num(day.numBuys) ?? 0, sells: num(day.numSells) ?? 0,
+    liquidity: null, pool: c.graduatedPool || null, born: Date.parse(c.firstPool?.createdAt) || Infinity,
+  };
+}
+
+const HOUR = 36e5;
+const born = (...all) => Math.min(...all.map((c) => c?.born ?? Infinity));
+// Who speaks: Jupiter while the coin is young or DexScreener has no market cap for it, DexScreener otherwise.
+// On its first day a coin's change is counted from its opening price. DexScreener knows that price; Jupiter starts
+// after the creator's own buy, which can turn +650% into +90%, so without DexScreener the change stays empty that day.
+export function merge(dex, jup, now = Date.now()) {
+  if (!jup) return dex || null;
+  if (dex && dex.cap !== null && now - born(dex, jup) > HOUR) return dex;
+  const open = dex && dex.change > -100 && dex.change !== null ? dex.price / (1 + dex.change / 100) : null;
+  const change = open ? (jup.price / open - 1) * 100 : now - born(dex, jup) > 24 * HOUR ? jup.change : null;
+  return { ...jup, change, liquidity: dex?.liquidity ?? null, pool: jup.pool ?? dex?.pool ?? null };
+}
+
+// A coin that has just left the bonding curve keeps the line it drew there.
+export const joined = (past, pts) => [...past.filter(([t]) => !pts.length || t < pts[0][0]), ...pts];
+
+// Candle size in minutes, so that a coin a few minutes old already has a line.
+export const candle = (age) => (!Number.isFinite(age) ? 15 : age < 100 * 6e4 ? 1 : age < 8 * HOUR ? 5 : 15);
 
 // Price candles, oldest first, turned into market cap. Only the last 24 hours count.
 export function line(json, coin, now = Date.now()) {
@@ -32,29 +71,64 @@ export function money(v, lang, short) {
 }
 export const percent = (v, lang) => (v === null ? '' : (v / 100).toLocaleString(lang, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: Math.abs(v) < 10 ? 1 : 0 }));
 
-// Calls onData(summary | null) whenever there is an answer, and onLost() once the last answer is too old to show.
+// Calls onData(summary) with every answer, onData(null) only when Jupiter has said for 12 seconds that nobody has traded yet
+// (it can know a coin and miss its first trades, and that answer is cached for 10; DexScreener's silence means nothing for a minute),
+// and onLost() when there is nothing we can vouch for: the last answer is too old, or both were asked and neither could say.
 export function follow(address, { onData, onLine, onLost }) {
-  let last = 0, coin = null, lineAt = 0;
+  const dex = { every: 19000 }, jup = { every: 9000 }; // each: c = last answer, at = when it came, next = when to ask again
+  let coin = null, lost = false, lineAt = 0, linePool = null, past = null;
   // The last line is kept for the visit, so a reload does not wait for it.
   const kept = `line:${address}`;
-  try { const k = JSON.parse(sessionStorage.getItem(kept)); if (k && Date.now() - k.at < 36e5) onLine(k.pts); } catch { /* nothing kept */ }
+  try { const k = JSON.parse(sessionStorage.getItem(kept)); if (k && Date.now() - k.at < HOUR) onLine(k.pts); } catch { /* nothing kept */ }
   const get = (u) => fetch(u, { signal: AbortSignal.timeout(9000) }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  const fresh = (s, ms = 180000) => (s.at && Date.now() - s.at < ms ? s.c : undefined);
   async function drawLine() {
-    if (!coin || Date.now() < lineAt) return;
-    lineAt = Date.now() + 45000;
+    // Jupiter knows whether the coin has moved, so the line waits for its first word.
+    if (!coin?.pool || !jup.heard || (Date.now() < lineAt && coin.pool === linePool)) return;
+    const k = coin, age = Date.now() - k.born, size = candle(age);
+    const candles = async (pool) => line(await get(`https://api.geckoterminal.com/api/v2/networks/solana/pools/${pool}/ohlcv/minute?aggregate=${size}&limit=${size === 15 ? 96 : 100}&currency=usd`), k);
+    lineAt = Date.now() + 45000; linePool = k.pool;
     try {
-      const pts = line(await get(`https://api.geckoterminal.com/api/v2/networks/solana/pools/${coin.pool}/ohlcv/minute?aggregate=15&limit=96&currency=usd`), coin);
-      lineAt = Date.now() + 5 * 60000; onLine(pts);
+      if (!past && k.pool === jup.c?.pool && age < 24 * HOUR) {
+        const pairs = await get(`https://api.dexscreener.com/token-pairs/v1/solana/${address}`);
+        const curve = pairs.find((p) => p?.dexId === 'pumpfun' && p.baseToken?.address === address && p.pairAddress !== k.pool);
+        past = curve ? await candles(curve.pairAddress) : [];
+      }
+      const pts = joined(past ?? [], await candles(k.pool));
+      lineAt = Date.now() + (age < HOUR ? 60000 : 5 * 60000); onLine(pts);
       try { sessionStorage.setItem(kept, JSON.stringify({ at: Date.now(), pts })); } catch { /* private mode */ }
     } catch { /* asked again in a minute */ }
   }
-  async function ask() {
-    if (document.hidden) return;
-    try { coin = summary(await get(`https://api.dexscreener.com/tokens/v1/solana/${address}`), address); last = Date.now(); onData(coin); drawLine(); }
-    catch { if (last && Date.now() - last > 180000) onLost(); }
+  function tell() {
+    // In a fast first hour a minute-old number loses to a newer one.
+    const d = fresh(dex), j = fresh(jup, d ? 45000 : undefined), now = merge(d, j);
+    if (now) { coin = { ...now, born: born(now, jup.c) }; lost = false; onData(coin); drawLine(); return; }
+    const had = coin; coin = null;
+    if (j === null && Date.now() - jup.quiet > 12000) { lost = false; onData(null); }
+    else if (!lost && (had || (dex.heard && jup.heard))) { lost = true; onLost(); }
   }
-  ask(); setInterval(ask, 20000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
+  async function ask(s, url, read) {
+    if (Date.now() < (s.next ?? 0)) return;
+    s.next = Date.now() + (s === jup && !coin ? 4500 : s.every);
+    try {
+      const c = read(await get(url));
+      s.quiet = c === null ? (s.quiet || Date.now()) : 0;
+      // One empty answer does not wipe a number that is still good.
+      if (c || !fresh(s)) { s.c = c; s.at = Date.now(); }
+    } catch (e) { if (e.message === '429') s.next = Date.now() + 30000; }
+    s.heard = true;
+    tell();
+  }
+  // Asked again before DexScreener's last answer gets too old, so an outage there does not blank the page.
+  const needsJupiter = () => { const d = fresh(dex, 60000); return !d || d.cap === null || Date.now() - born(d, jup.c) < HOUR; };
+  function tick() {
+    if (document.hidden) return;
+    const first = !jup.next;
+    ask(dex, `https://api.dexscreener.com/tokens/v1/solana/${address}`, (x) => summary(x, address, jup.c?.pool));
+    if (first || needsJupiter()) ask(jup, `https://api.jup.ag/tokens/v2/search?query=${address}`, (x) => early(x, address));
+  }
+  tick(); setInterval(tick, 5000);
+  document.addEventListener('visibilitychange', tick);
 }
 
 // One line, its high and low written on it, and a readout under the pointer.

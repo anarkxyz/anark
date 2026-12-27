@@ -38,7 +38,7 @@ npm test
 - **Empty** means less than 1 SOL left in the bonding curve when we looked. That includes coins nobody ever bought. Coins priced in anything other than SOL are left out.
 - **Names** made of slurs, links or our own name are never shown.
 
-Sources: [PumpPortal](https://pumpportal.fun) for pump.fun launches, [GeckoTerminal](https://www.geckoterminal.com) for new pools and the 24-hour line, [DexScreener](https://dexscreener.com) for the coin's price, Solana itself for balances. The study is [Meme Coin Factories, arXiv 2609.10246](https://arxiv.org/html/2609.10246v1).
+Sources: [PumpPortal](https://pumpportal.fun) for pump.fun launches, [GeckoTerminal](https://www.geckoterminal.com) for new pools and the 24-hour line, [Jupiter](https://jup.ag) for the coin's first hour, [DexScreener](https://dexscreener.com) after that, Solana itself for balances. The study is [Meme Coin Factories, arXiv 2609.10246](https://arxiv.org/html/2609.10246v1).
 
 Nothing here holds a wallet or trades. If a number looks wrong, open an issue with the mint address.
 
