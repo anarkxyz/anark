@@ -2,10 +2,10 @@
 <!-- 1600x900 card for the pinned post. Same wall, emblem, figure and worn paint as site/scene.js.
      Chrome --headless --allow-file-access-from-files --hide-scrollbars --window-size=1600,900 --virtual-time-budget=9000 --screenshot=tweet-ca.png ca-card.html -->
 <base href="../site/"><link rel="stylesheet" href="style.css">
-<style>html,body{margin:0;background:#080605;overflow:hidden}canvas{position:static;display:block;width:1600px;height:900px}</style>
+<style>html,body{margin:0;background:#080605;overflow:hidden}canvas{position:static;display:block;opacity:1;width:1600px;height:900px}</style>
 <canvas id="c" width="1600" height="900"></canvas>
 <script>
-const LINES = ['yes,', 'i launched', 'one too.'];
+const LINES = ['One voice', 'is easy', 'to ignore.'];
 const FRAG = `precision highp float;
 uniform sampler2D tWall, tEmblem, tFigure, tWord;
 const vec2 res = vec2(1600.,900.), center = vec2(1156.,400.), lamp = vec2(.70,.28), focus = vec2(.5,.43);
