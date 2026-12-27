@@ -32,7 +32,11 @@ nav{display:flex;gap:22px}nav a{font-weight:600;text-decoration:none;padding:10p
 
 #dive{height:320vh;position:relative}
 .stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
-canvas{position:absolute;inset:0;width:100%;height:100%;background:var(--soot)}
+canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .7s}canvas.on{opacity:1}
+/* Stands in for the scene until its pictures have arrived; same place, same size. */
+.stage::before{--h:calc(100svh - var(--bar,0px));--s:min(var(--h)*.88,52vw);content:"";position:absolute;left:calc(50% - var(--s)/2);top:calc(var(--h)*.51 - var(--s)/2);width:var(--s);height:var(--s);background:url(img/first.webp) center/100%}
+.flat .stage::before{display:none}
+@media(max-aspect-ratio:105/100){.stage::before{--s:min(98vw,var(--h)*.56);top:calc(var(--h)*.47 - var(--s)/2)}}
 .name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .tag,.cue{position:absolute;bottom:clamp(22px,4.5vh,46px);text-shadow:0 1px 18px #000}
 .tag{inset-inline-start:var(--pad);font-weight:700;font-size:clamp(21px,1.9vw,30px);line-height:1.15;letter-spacing:-.02em;max-width:11em;text-wrap:balance}

@@ -11,7 +11,8 @@ import { sentence, wallWords } from './wall-text.js';
 const $ = (id) => document.getElementById(id);
 const store = { get: () => { try { return localStorage.getItem('lang'); } catch { return null; } }, set: (v) => { try { if (v) localStorage.setItem('lang', v); else localStorage.removeItem('lang'); } catch { /* private mode */ } } };
 const json = (f) => fetch(`data/${f}.json`, { cache: 'no-cache', signal: AbortSignal.timeout(5000) }).then((r) => r.json()).catch(() => null);
-let [record, names, wall] = await Promise.all([json('record'), json('names'), json('wall')]);
+let record = null, wall = null;
+start($('poster'), $('dive')).catch((e) => { console.warn(e); document.body.classList.add('flat'); });
 const wanted = navigator.languages ?? [navigator.language];
 let chosen = new URLSearchParams(location.search).get('lang') ?? store.get(); // null means: follow the browser
 let lang = pick(chosen, wanted);
@@ -190,8 +191,9 @@ function add(name, from) {
   while (rows.length > 14) rows.pop().remove();
   li.getBoundingClientRect(); place();
 }
-(names ?? []).filter(([n]) => clean(n)).slice(0, 13).reverse().forEach(([n, from]) => add(n, from));
 paint();
+json('names').then((names) => (names ?? []).filter(([n]) => clean(n)).slice(0, 13).reverse().forEach(([n, from]) => add(n, from)));
+Promise.all([json('record'), json('wall')]).then(([r, w]) => { record = r; wall = w; paint(); });
 listen({
   onCount: (k) => { count += k; $('n').textContent = count.toLocaleString(lang); },
   onName: (name, from) => { if (name && !rows.some((li) => li.dataset.name === name)) add(name, from); },
@@ -200,5 +202,3 @@ listen({
 
 // The wall rewrites itself about once an hour; an open page picks the new line up.
 setInterval(async () => { if (!document.hidden) { wall = (await json('wall')) ?? wall; paintWall(); } }, 5 * 60000);
-
-start($('poster'), $('dive')).catch((e) => { console.warn(e); document.body.classList.add('flat'); });

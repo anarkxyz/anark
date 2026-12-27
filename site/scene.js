@@ -52,7 +52,7 @@ void main(){
   gl_FragColor = vec4(col,1.);
 }`;
 const VERT = 'attribute vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }';
-const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const load = (src) => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
 export async function start(canvas, section) {
   const gl = canvas.getContext('webgl', { antialias: false, alpha: false });
@@ -128,7 +128,7 @@ export async function start(canvas, section) {
   let eased = null, last = 0, inside = null;
   function draw(ms) {
     const t = still ? 0 : ms / 1000;
-    if (!first) first = ms;
+    if (!first) { first = ms; canvas.classList.add('on'); }
     // A wheel moves in steps; the camera glides between them.
     const aim = clamp((scrollY - top) / run), dt = Math.min(100, ms - last); last = ms;
     eased = still || eased === null ? aim : eased + (aim - eased) * (1 - Math.exp(-dt / 70));
@@ -144,7 +144,7 @@ export async function start(canvas, section) {
     gl.uniform1f(u.inside, ease(clamp((s - .46) / .16)));
     gl.uniform1f(u.size, size); gl.uniform1f(u.zoom, z); gl.uniform1f(u.wzoom, 1 + (z - 1) * .55);
     gl.uniform1f(u.time, t); gl.uniform1f(u.fade, ease(clamp((dive - .5) / .38)));
-    gl.uniform1f(u.on, still ? 1 : ease(clamp((ms - first) / 900)));
+    gl.uniform1f(u.on, 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     tag.style.opacity = cue.style.opacity = clamp(1 - dive * 5).toFixed(3);
     if (inside !== s > .52) section.classList.toggle('in', inside = s > .52);
@@ -155,7 +155,7 @@ export async function start(canvas, section) {
     if (canvas.clientWidth === seenW && canvas.clientHeight === seenH) { run = section.offsetHeight - innerHeight; return; }
     seenW = canvas.clientWidth; seenH = canvas.clientHeight; layout(); draw(performance.now());
   };
-  addEventListener('resize', fit);
+  new ResizeObserver(fit).observe(canvas);
   seenW = canvas.clientWidth; seenH = canvas.clientHeight; layout();
   if (still) { draw(1e6); addEventListener('scroll', () => draw(1e6), { passive: true }); return; }
   // Draws only while the scene is on screen. A machine that cannot keep up gets fewer pixels, not fewer frames.
