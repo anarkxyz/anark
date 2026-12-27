@@ -57,6 +57,7 @@ const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload 
 export async function start(canvas, section) {
   const gl = canvas.getContext('webgl', { antialias: false, alpha: false });
   if (!gl) throw new Error('no webgl');
+  canvas.addEventListener('webglcontextlost', () => document.body.classList.add('flat'));
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [wall, emblem, figure] = await Promise.all(['img/wall.webp', 'img/emblem.webp', 'img/figure.webp'].map(load));
   await document.fonts.load('900 100px Geologica', 'ANRK');

@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>ANARK</title>
+<!-- 1600x900 card for the pinned post. Same wall, emblem, figure and worn paint as site/scene.js.
+     Chrome --headless --allow-file-access-from-files --hide-scrollbars --window-size=1600,900 --virtual-time-budget=9000 --screenshot=tweet-ca.png ca-card.html -->
+<base href="../site/"><link rel="stylesheet" href="style.css">
+<style>html,body{margin:0;background:#080605;overflow:hidden}canvas{position:static;display:block;width:1600px;height:900px}</style>
+<canvas id="c" width="1600" height="900"></canvas>
+<script>
+const LINES = ['yes,', 'i launched', 'one too.'];
+const FRAG = `precision highp float;
+uniform sampler2D tWall, tEmblem, tFigure, tWord;
+const vec2 res = vec2(1600.,900.), center = vec2(1156.,400.), lamp = vec2(.70,.28), focus = vec2(.5,.43);
+const float size = 800.;
+vec4 pic(sampler2D t, vec2 uv){ vec2 k = step(vec2(.0015), uv)*step(uv, vec2(.9985)); return texture2D(t, clamp(uv,.0,1.))*k.x*k.y; }
+float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
+float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+void main(){
+  vec2 px = vec2(gl_FragCoord.x, res.y-gl_FragCoord.y), q = px-center;
+  float y = px.y/res.y;
+  vec3 tex = texture2D(tWall, px/1700.*vec2(1.,2.)*.8).rgb;
+  vec3 col = mix(vec3(.028,.022,.018), vec3(.30,.155,.085), smoothstep(.25,1.15,y));
+  col *= .55 + tex.r*.95; col += vec3(.62,.52,.42)*tex.g*.32;
+  vec2 e = q/size + focus;
+  vec4 em = pic(tEmblem, e);
+  float smoke = n(e*3.2)*.6 + n(e*7.)*.4;
+  em.rgb *= .80 + .32*smoothstep(.2,.8,smoke);
+  col = mix(col, em.rgb, em.a);
+  float sh = pic(tFigure, e + vec2(.014,-.004)).a;
+  col *= 1. - .45*sh*em.a;
+  vec4 fg = pic(tFigure, e);
+  vec2 dir = normalize(lamp*res - center + 1e-3);
+  float rim = clamp(fg.a - pic(tFigure, e + dir*.006).a, 0., 1.);
+  col = mix(col, fg.rgb + rim*vec3(1.,.52,.22)*1.15, fg.a);
+  float d = length((px - lamp*res)/res.y);
+  col *= .50 + .95*exp(-d*d*2.1);
+  // painted words, worn like the letters on the first poster
+  float ink = texture2D(tWord, px/res).a;
+  float worn = smoothstep(.05,.34, tex.r*.9 + texture2D(tWall, px/900.).b*.28 - tex.g*.5 - .12);
+  vec3 bone = mix(vec3(.90,.86,.79), vec3(.84,.70,.55), smoothstep(.35,.95,y)) * (.82+tex.r*.32);
+  col = mix(col, bone, ink*worn);
+  col *= 1. - .35*pow(length(px/res-.5)*1.25, 2.);
+  col += (h(floor(px)) - .5)*.055*(.3+dot(col,vec3(.4)));
+  gl_FragColor = vec4(col,1.);
+}`;
+const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+(async () => {
+  const gl = c.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: true });
+  const pics = await Promise.all(['img/wall.webp', 'img/emblem.webp', 'img/figure.webp'].map(load));
+  await document.fonts.load('900 100px Geologica', LINES.join(''));
+  const word = document.createElement('canvas'); word.width = 1600; word.height = 900;
+  const g = word.getContext('2d');
+  g.font = '900 122px Geologica'; g.letterSpacing = '-4px'; g.fillStyle = '#fff';
+  LINES.forEach((s, i) => g.fillText(s, 64, 348 + i * 146));
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }'));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const p = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
+  [[pics[0], 'tWall', 2048, 1024], [pics[1], 'tEmblem', 2048, 2048], [pics[2], 'tFigure', 2048, 2048], [word, 'tWord']].forEach(([img, name, w, hh], u) => {
+    let src = img;
+    if (w) { src = document.createElement('canvas'); src.width = w; src.height = hh; src.getContext('2d').drawImage(img, 0, 0, w, hh); }
+    gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    const wrap = u ? gl.CLAMP_TO_EDGE : gl.MIRRORED_REPEAT;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+    if (w) gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, w ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    gl.uniform1i(gl.getUniformLocation(pr, name), u);
+  });
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+})();
+</script></html>
