@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANARK</title>
+<meta name="description" content="A hooded stranger standing in the middle of pump.fun, reading the numbers out loud.">
+<meta name="theme-color" content="#080605">
+<meta property="og:title" content="ANARK"><meta property="og:description" content="I don’t belong in this market."><meta property="og:image" content="https://anark.xyz/img/share.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png" type="image/png">
+<link rel="preload" href="fonts/latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><nav><a id="x" hidden>X</a><a id="github" hidden>GitHub</a></nav><div class="lang" id="lang">
+    <button id="langBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="langMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.600 4.200 5.600 4.200 9S15 18.400 12 21c-3-2.600-4.200-5.600-4.200-9S9 5.600 12 3Z"/></svg><span id="langNow"></span></button>
+    <div id="langMenu" role="menu" hidden></div>
+  </div></header>
+<main>
+  <section id="dive">
+    <div class="stage">
+      <canvas id="poster" aria-hidden="true"></canvas>
+      <h1 class="name">ANARK</h1>
+      <p class="tag" data-t="tag"></p>
+      <p class="cue" data-t="cue"></p>
+      <div class="hood">
+        <p class="count"><b id="n">0</b><span data-t="live" id="live"></span></p>
+        <ol id="names" dir="ltr"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="paper">
+    <h2 data-t="big"></h2>
+    <p class="lead" data-t="bigText"></p>
+    <div class="grids">
+      <figure><div class="grid" id="g1"></div><figcaption data-t="grid1"></figcaption></figure>
+      <figure><div class="grid" id="g2"></div><figcaption data-t="grid2"></figcaption></figure>
+    </div>
+    <div class="pair"><p data-t="copies"></p><p data-t="wash"></p></div>
+    <p class="own" id="own" hidden></p>
+    <p class="note"><span data-t="note"></span> <a href="https://arxiv.org/html/2609.10246v1" rel="noopener"><span data-t="source"></span>: arXiv 2609.10246</a></p>
+  </section>
+
+  <section id="end">
+    <p class="say"><span data-t="end1"></span> <span data-t="end2"></span></p>
+    <div id="token" hidden><p data-t="token"></p><code id="ca" dir="ltr"></code><button id="copy" type="button" data-t="copy"></button><a id="buy" rel="noopener" hidden>pump.fun</a></div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

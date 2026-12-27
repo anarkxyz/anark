@@ -1,0 +1,9 @@
+{
+  "name": "anark",
+  "version": "0.1.0",
+  "description": "A hooded stranger standing in the middle of pump.fun, reading the numbers out loud.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=24" },
+  "scripts": { "listen": "node collector/listen.mjs", "check": "node collector/check.mjs", "report": "node collector/report.mjs", "test": "node --test test/*.test.mjs" }
+}
