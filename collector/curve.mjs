@@ -2,7 +2,7 @@
 // The stream sometimes sends a wrong curve address, so we never rely on it.
 import { createHash } from 'node:crypto';
 
-const PUMP = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P';
+export const PUMP = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P';
 const ABC = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const P = 2n ** 255n - 19n;
 const mod = (a) => ((a % P) + P) % P;

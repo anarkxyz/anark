@@ -1,9 +1,9 @@
 {
   "name": "anark",
   "version": "0.1.0",
-  "description": "A hooded stranger standing in the middle of the market, reading the numbers out loud.",
+  "description": "A hooded stranger stands in the middle of the market and reads the numbers out loud.",
   "type": "module",
   "license": "MIT",
   "engines": { "node": ">=24" },
-  "scripts": { "listen": "node collector/listen.mjs", "check": "node collector/check.mjs", "report": "node collector/report.mjs", "test": "node --test test/*.test.mjs" }
+  "scripts": { "listen": "node collector/listen.mjs", "check": "node collector/check.mjs", "report": "node collector/report.mjs", "wall": "node collector/wall.mjs", "test": "node --test test/*.test.mjs" }
 }

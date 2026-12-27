@@ -2,19 +2,47 @@ import { config } from './config.js';
 import { LANGS, pick, strings } from './i18n.js';
 import { clean, listen } from './feed.js';
 import { start } from './scene.js';
+import { chart, follow, isAddress, money, percent } from './coin.js';
+import { coinWords } from './coin-text.js';
+import { letter } from './letter.js';
+import { sentence, wallWords } from './wall-text.js';
 
 const $ = (id) => document.getElementById(id);
 const store = { get: () => { try { return localStorage.getItem('lang'); } catch { return null; } }, set: (v) => { try { if (v) localStorage.setItem('lang', v); else localStorage.removeItem('lang'); } catch { /* private mode */ } } };
-const json = (f) => fetch(`data/${f}.json`, { cache: 'no-cache' }).then((r) => r.json()).catch(() => null);
-const [record, names] = await Promise.all([json('record'), json('names')]);
+const json = (f) => fetch(`data/${f}.json`, { cache: 'no-cache', signal: AbortSignal.timeout(5000) }).then((r) => r.json()).catch(() => null);
+let [record, names, wall] = await Promise.all([json('record'), json('names'), json('wall')]);
 const wanted = navigator.languages ?? [navigator.language];
 let chosen = new URLSearchParams(location.search).get('lang') ?? store.get(); // null means: follow the browser
 let lang = pick(chosen, wanted);
 let t = strings(lang), online = null, count = 0;
 
 // Language
+function ago(ms) {
+  const min = Math.min(0, Math.round((ms - Date.now()) / 60000)), f = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
+  return min > -60 ? f.format(min, 'minute') : min > -1440 ? f.format(Math.round(min / 60), 'hour') : f.format(Math.round(min / 1440), 'day');
+}
+function paintWall() {
+  const lines = (Array.isArray(wall) ? wall : []).map((l) => ({ ...l, ...sentence(l, lang) })).filter((l) => l.fact);
+  $('wall').hidden = !lines.length;
+  if (!lines.length) return;
+  const w = wallWords(lang);
+  $('wallTitle').textContent = w.title; $('wallNote').textContent = w.note;
+  $('wallTime').dateTime = new Date(lines[0].t).toISOString(); $('wallTime').textContent = ago(lines[0].t);
+  $('fact').textContent = lines[0].fact; $('grumble').textContent = lines[0].grumble;
+  $('older').replaceChildren(...lines.slice(1, 7).map((l) => {
+    const li = document.createElement('li'), time = document.createElement('time'), p = document.createElement('p'), em = document.createElement('em');
+    time.dateTime = new Date(l.t).toISOString(); time.textContent = ago(l.t); em.textContent = l.grumble;
+    p.append(`${l.fact} `, em); li.append(time, p);
+    return li;
+  }));
+}
+
 function paint() {
   t = strings(lang);
+  paintWall(); paintCoin();
+  const [dear, ...lines] = letter(lang);
+  $('dear').textContent = dear;
+  $('letterText').replaceChildren(...lines.map((s) => Object.assign(document.createElement('p'), { textContent: s })));
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.querySelector('meta[name=description]').content = t.desc;
@@ -44,6 +72,7 @@ function menu(open) {
 }
 $('langBtn').onclick = () => menu($('langMenu').hidden);
 addEventListener('pointerdown', (e) => { if (!$('lang').contains(e.target)) menu(false); });
+$('lang').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('lang').contains(e.relatedTarget)) menu(false); });
 $('lang').onkeydown = (e) => {
   if ($('langMenu').hidden) return;
   const i = items.indexOf(document.activeElement), step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
@@ -53,10 +82,49 @@ $('lang').onkeydown = (e) => {
 
 // Links that exist
 for (const k of ['x', 'github']) if (config[k]) { $(k).href = config[k]; $(k).hidden = false; }
-if (config.token) {
-  $('token').hidden = false; $('ca').textContent = config.token;
-  if (config.tokenUrl) { $('buy').href = config.tokenUrl; $('buy').hidden = false; }
-  $('copy').onclick = async () => { await navigator.clipboard.writeText(config.token); $('copy').textContent = t.copied; setTimeout(() => { $('copy').textContent = t.copy; }, 1400); };
+
+// Our own coin. ?test=ADDRESS shows any other coin in its place, on a local machine only.
+const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+const address = [config.token, local && new URLSearchParams(location.search).get('test')].find(isAddress) ?? null;
+let coin;
+const cap = (v, short) => money(v, lang, short);
+const plot = chart($('chart'), {
+  value: (v) => cap(v, true), time: (ms) => new Date(ms).toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' }),
+  label: (lo, hi, now) => `${coinWords(lang).cap}, ${coinWords(lang).day}: ${cap(lo)} - ${cap(hi)}, ${cap(now)}`,
+});
+function paintCoin() {
+  const w = coinWords(lang);
+  document.querySelectorAll('[data-c]').forEach((el) => { el.textContent = w[el.dataset.c]; });
+  $('coinTitle').textContent = address ? w.title : w.none; $('coinLead').textContent = address ? w.risk : w.fake;
+  $('coinLive').hidden = !address;
+  if (!address) return;
+  $('coinNow').hidden = $('stats').hidden = $('barNow').hidden = !coin; $('coinWait').hidden = coin !== null;
+  if (!coin) return;
+  $('cap').textContent = cap(coin.cap); $('change').textContent = percent(coin.change, lang);
+  $('barCap').textContent = cap(coin.cap, true); $('barChange').textContent = percent(coin.change, lang);
+  $('stats').replaceChildren(...[[w.price, cap(coin.price)], [w.vol, cap(coin.volume)], [w.trades, `${coin.buys.toLocaleString(lang)} / ${coin.sells.toLocaleString(lang)}`], [w.liq, cap(coin.liquidity)]].filter(([, v]) => v).map(([k, v]) => {
+    const d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = k; dd.textContent = v; d.append(dt, dd); return d;
+  }));
+  plot.draw();
+}
+if (address) {
+  $('bar').hidden = false; document.body.classList.add('live');
+  $('ca').textContent = address; $('barCa').textContent = `${address.slice(0, 4)}…${address.slice(-4)}`;
+  document.querySelectorAll('[data-buy]').forEach((a) => { a.href = `https://pump.fun/coin/${address}`; });
+  $('dex').href = `https://dexscreener.com/solana/${address}`;
+  document.querySelectorAll('.copy').forEach((b) => {
+    const word = b.querySelector('span') ?? b;
+    b.onclick = async () => {
+      try { await navigator.clipboard.writeText(address); } catch { $('ca').scrollIntoView({ block: 'center' }); getSelection().selectAllChildren($('ca')); return; }
+      word.textContent = t.copied; setTimeout(() => { word.textContent = word === b ? coinWords(lang).copyA : t.copy; }, 1400);
+    };
+  });
+  follow(address, {
+    onData: (c) => { coin = c; if (!config.token && c) $('sym').textContent = c.symbol; paintCoin(); },
+    onLine: (pts) => plot.set(pts),
+    onLost: () => { coin = undefined; plot.set([]); paintCoin(); },
+  });
 }
 
 // 1 of 100 creators, 58.6 of 100 coins
@@ -96,5 +164,8 @@ listen({
   onName: (name, from) => { if (name && !rows.some((li) => li.dataset.name === name)) add(name, from); },
   onState: (ok) => { if (online !== ok) { online = ok; $('live').textContent = ok || count ? t.live : t.old; } },
 });
+
+// The wall rewrites itself about once an hour; an open page picks the new line up.
+setInterval(async () => { if (!document.hidden) { wall = (await json('wall')) ?? wall; paintWall(); } }, 5 * 60000);
 
 start($('poster'), $('dive')).catch((e) => { console.warn(e); document.body.classList.add('flat'); });

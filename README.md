@@ -1,20 +1,46 @@
+<p align="center"><img src="brand/profile.png" width="180" alt="ANARK"></p>
+
 # ANARK
 
-A hooded stranger standing in the middle of the market, reading the numbers out loud.
+A hooded stranger stands in the middle of the market and reads the numbers out loud.
 
-`site/` is the whole website: plain HTML, CSS and JavaScript, no build step. Serve it with any static server. It opens in the visitor's browser language (14 languages, listed in `site/i18n.js`).
+[anark.xyz](https://anark.xyz) | [@anarkxyz](https://x.com/anarkxyz)
 
-`collector/` made the one-hour check quoted on the site:
+## What is on the page
+
+- **Inside the hood:** names of real coins as they launch, live, on six networks.
+- **The numbers:** what a study of 15.2 million pump.fun coins found.
+- **The wall:** about once an hour the site looks at the market, picks one number it can back up and complains about it.
+- **The coin:** once it exists, its address, market cap and 24-hour line. Until then the page says there isn't one.
+
+It opens in the visitor's browser language. There are 14.
+
+## How it works
+
+`site/` is the whole website: plain HTML, CSS and JavaScript, no build step. Any static server will do.
+
+`collector/` does the counting:
 
 ```sh
+npm run wall       # listen for four minutes, write one line on the wall
 npm run listen     # write down new coins as they are created
 npm run check      # read what is left in each one after 60 minutes
 npm run report     # rebuild site/data/record.json
 npm test
 ```
 
-"Empty" means less than 1 SOL left in the bonding curve at the time of the check. That includes coins nobody ever bought.
+`.github/workflows/publish.yml` runs the wall every hour and publishes the site. The numbers land in `site/data/wall.json`, the words are in `site/wall-text.js`.
 
-The live names come from the public PumpPortal stream (pump.fun) and GeckoTerminal's new pools (Base, BNB Chain, Robinhood Chain, Ethereum, Ink). Balances are read from Solana, through a public RPC or your own (`SOLANA_RPC`). Nothing here holds a wallet or trades.
+## What the numbers mean
 
-Study figures: [Meme Coin Factories, arXiv 2609.10246](https://arxiv.org/html/2609.10246v1). Typeface: [Geologica](https://fonts.google.com/specimen/Geologica) (OFL). Code: MIT.
+- **Coins and wallets** on the wall are counted only after their account is found on Solana. If the live stream drops, nothing is counted that hour.
+- **Empty** means less than 1 SOL left in the bonding curve when we looked. That includes coins nobody ever bought. Coins priced in anything other than SOL are left out.
+- **Names** made of slurs, links or our own name are never shown.
+
+Sources: [PumpPortal](https://pumpportal.fun) for pump.fun launches, [GeckoTerminal](https://www.geckoterminal.com) for new pools and the 24-hour line, [DexScreener](https://dexscreener.com) for the coin's price, Solana itself for balances. The study is [Meme Coin Factories, arXiv 2609.10246](https://arxiv.org/html/2609.10246v1).
+
+Nothing here holds a wallet or trades.
+
+## License
+
+Code: MIT. Typeface: [Geologica](https://fonts.google.com/specimen/Geologica), OFL.

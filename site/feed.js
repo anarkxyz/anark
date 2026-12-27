@@ -1,10 +1,17 @@
 // Names of real coins, live: pump.fun from the public PumpPortal stream, other networks from GeckoTerminal's new pools.
-const BLOCK = /n[i1!]gg|f[a@]gg|k[i1]ke|sp[i1]c\b|ch[i1]nk|tr[a@]nn|r[a@]pe|r[a@]pist|hitler|nazi|h[e3]il|holocaust|jew|porn|p[e3]do|child|cum\b|c[u*]nt|p[u*]ssy|d[i1]ck|c[o0]ck|sex|suicid|kill|isis\b|epstein|retard|https?:|\.com|t\.me/i;
+// Names come from strangers. Links, slurs and anyone borrowing our own name are dropped, however they are spelled.
+const LOOK = Object.fromEntries([...'аaеeоoрpсcуyхxкkмmтtнhвbіiѕsαaεeοoρpκkνvιiτt'].reduce((a, c, i, l) => (i % 2 ? a : [...a, [c, l[i + 1]]]), []).concat([['0', 'o'], ['1', 'i'], ['!', 'i'], ['3', 'e'], ['4', 'a'], ['5', 's'], ['7', 't'], ['$', 's']]));
+const BLOCK = /fuck|\bshit|bitch|whore|slut|fagg|\bfag\b|molest|incest|lynch|terroris|murder|nigg|negro|\bcoon|kike|\bspic\b|chink|trann|\brape|rapist|hitler|nazi|\bheil|holocaust|\bjew|porn|\bpedo|child|\bcum\b|cunt|puss[yi]|\bdick|\bcock\b|\bsex|suicid|\bkill|\bisis\b|epstein|retard|\bkkk\b/;
+const SQUASHED = /anark|nigg|fuck|fagg|hitler|holocaust|https?/;
+const LINK = /[\p{L}\p{N}-]\.[a-z]{2,}|[@/\\]|1488/iu;
+const HIDDEN = /[\u2800\u3164\u115f\u1160\uffa0]|\p{M}{3,}/u;
 export const clean = (s) => {
   const t = String(s ?? '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim();
-  return !t || t.length > 26 || BLOCK.test(t) ? null : t;
+  if (!t || t.length > 26 || HIDDEN.test(t)) return null;
+  const wide = t.normalize('NFKC'), plain = wide.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase(), read = [...plain].map((c) => LOOK[c] ?? c).join('');
+  return LINK.test(wide) || BLOCK.test(plain) || BLOCK.test(read) || SQUASHED.test(read.replace(/[^\p{L}\p{N}]/gu, '')) ? null : t;
 };
-const NETS = [['base', 'Base'], ['bsc', 'BNB Chain'], ['robinhood', 'Robinhood Chain'], ['eth', 'Ethereum'], ['ink', 'Ink']];
+export const NETS = [['base', 'Base'], ['bsc', 'BNB Chain'], ['robinhood', 'Robinhood Chain'], ['eth', 'Ethereum'], ['ink', 'Ink']];
 const MONEY = /^w?(eth|btc|bnb|sol|usdc?|usdt0?|usd1|usdg|dai|weth|wbnb|cbbtc|steth|virtual)$/i;
 
 // Turns one GeckoTerminal answer into coins. `since` decides which ones are new for this visitor.
@@ -48,7 +55,7 @@ export function listen({ onCount, onName, onState }) {
       state('nets', true);
     } catch { pause = Date.now() + 60000; state('nets', false); }
   }
-  [0, 2500, 5000].forEach((ms) => setTimeout(ask, ms));
-  setInterval(ask, 20000);
+  [3000, 9000].forEach((ms) => setTimeout(ask, ms));
+  setInterval(ask, 25000);
   setInterval(() => { const c = queue.shift(); if (c) onName(c.name, c.from); }, 4500);
 }

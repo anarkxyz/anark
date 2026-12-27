@@ -4,15 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ANARK</title>
-<meta name="description" content="A hooded stranger standing in the middle of the market, reading the numbers out loud.">
+<meta name="description" content="A hooded stranger stands in the middle of the market and reads the numbers out loud.">
 <meta name="theme-color" content="#080605">
 <meta property="og:title" content="ANARK"><meta property="og:description" content="I don’t belong in this market."><meta property="og:image" content="https://anark.xyz/img/share.jpg"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="img/icon.png" type="image/png">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="img/touch.png">
+<link rel="canonical" href="https://anark.xyz/">
 <link rel="preload" href="fonts/latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><nav><a id="x" hidden>X</a><a id="github" hidden>GitHub</a></nav><div class="lang" id="lang">
+<header><a class="mark" href="#dive" aria-label="ANARK"><svg viewBox="0 0 512 512" aria-hidden="true"><clipPath id="lg"><circle cx="256" cy="256" r="224"/></clipPath><circle cx="256" cy="256" r="234" fill="none" stroke="#e6dccb" stroke-width="28"/><g clip-path="url(#lg)"><path fill="#e6dccb" d="M214 10 H298 L522 520 H-10 Z"/><path fill="var(--soot)" d="M256 128 C288 142 312 172 324 218 C332 250 350 272 350 304 C350 328 338 345 322 357 C364 366 388 384 396 420 L408 530 H104 L116 420 C124 384 148 366 190 357 C174 345 162 328 162 304 C162 272 180 250 188 218 C200 172 224 142 256 128 Z"/><path fill="none" stroke="#e2702a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" d="M204 306 C206 278 219 262 228 240 C235 221 243 208 256 206 C269 208 277 221 284 240 C293 262 306 278 308 306"/></g></svg></a><nav><a id="x" hidden>X</a><a id="github" hidden>GitHub</a></nav><div class="lang" id="lang">
     <button id="langBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="langMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.600 4.200 5.600 4.200 9S15 18.400 12 21c-3-2.600-4.200-5.600-4.200-9S9 5.600 12 3Z"/></svg><span id="langNow"></span></button>
     <div id="langMenu" role="menu" hidden></div>
   </div></header>
@@ -21,13 +22,18 @@
     <div class="stage">
       <canvas id="poster" aria-hidden="true"></canvas>
       <h1 class="name">ANARK</h1>
-      <p class="tag" data-t="tag"></p>
+      <p class="tag" data-t="tag">I don’t belong in this market.</p>
       <p class="cue" data-t="cue"></p>
       <div class="hood">
         <p class="count"><b id="n">0</b><span data-t="live" id="live"></span></p>
         <ol id="names" dir="ltr"></ol>
       </div>
     </div>
+  </section>
+
+  <section id="letter">
+    <h2 id="dear"></h2>
+    <div><div id="letterText"></div><span class="sign"><svg viewBox="0 0 512 512" aria-hidden="true"><clipPath id="ls"><circle cx="256" cy="256" r="224"/></clipPath><circle cx="256" cy="256" r="234" fill="none" stroke="#e6dccb" stroke-width="28"/><g clip-path="url(#ls)"><path fill="#e6dccb" d="M214 10 H298 L522 520 H-10 Z"/><path fill="var(--soot)" d="M256 128 C288 142 312 172 324 218 C332 250 350 272 350 304 C350 328 338 345 322 357 C364 366 388 384 396 420 L408 530 H104 L116 420 C124 384 148 366 190 357 C174 345 162 328 162 304 C162 272 180 250 188 218 C200 172 224 142 256 128 Z"/><path fill="none" stroke="#e2702a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" d="M204 306 C206 278 219 262 228 240 C235 221 243 208 256 206 C269 208 277 221 284 240 C293 262 306 278 308 306"/></g></svg>ANARK</span></div>
   </section>
 
   <section id="paper">
@@ -43,11 +49,38 @@
     <p class="note"><span data-t="note"></span> <a href="https://arxiv.org/html/2609.10246v1" rel="noopener"><span data-t="source"></span>: arXiv 2609.10246</a>, <a href="https://pumpportal.fun" rel="noopener">PumpPortal</a>, <a href="https://www.geckoterminal.com" rel="noopener">GeckoTerminal</a></p>
   </section>
 
+  <section id="wall" hidden>
+    <div class="head"><h2 id="wallTitle"></h2><time id="wallTime"></time></div>
+    <p class="fresh"><span id="fact"></span> <em id="grumble"></em></p>
+    <ol id="older"></ol>
+    <p class="note" id="wallNote"></p>
+  </section>
+
+  <section id="coin">
+    <h2 id="coinTitle"></h2>
+    <p class="lead" id="coinLead"></p>
+    <div id="coinLive" hidden>
+      <div class="now" id="coinNow"><p><span data-c="cap"></span><b id="cap"></b></p><p><span data-c="day"></span><b id="change"></b></p></div>
+      <div id="chart" hidden></div>
+      <dl id="stats"></dl>
+      <p id="coinWait" data-c="wait" hidden></p>
+      <p class="ca"><span data-t="token"></span><code id="ca" dir="ltr"></code></p>
+      <div class="acts"><button type="button" class="copy" data-c="copyA"></button><a class="btn" data-buy data-c="buy" rel="noopener"></a><a id="dex" rel="noopener">DexScreener</a></div>
+      <p class="note" data-c="only"></p>
+    </div>
+  </section>
+
   <section id="end">
     <p class="say"><span data-t="end1"></span> <span data-t="end2"></span></p>
-    <div id="token" hidden><p data-t="token"></p><code id="ca" dir="ltr"></code><button id="copy" type="button" data-t="copy"></button><a id="buy" rel="noopener" hidden>pump.fun</a></div>
   </section>
 </main>
+<aside id="bar" aria-label="ANARK" hidden>
+  <a class="who" href="#coin"><svg viewBox="0 0 512 512" aria-hidden="true"><clipPath id="lb"><circle cx="256" cy="256" r="224"/></clipPath><circle cx="256" cy="256" r="234" fill="none" stroke="#15100d" stroke-width="28"/><g clip-path="url(#lb)"><path fill="#15100d" d="M214 10 H298 L522 520 H-10 Z"/><path fill="#d9cfbf" d="M256 128 C288 142 312 172 324 218 C332 250 350 272 350 304 C350 328 338 345 322 357 C364 366 388 384 396 420 L408 530 H104 L116 420 C124 384 148 366 190 357 C174 345 162 328 162 304 C162 272 180 250 188 218 C200 172 224 142 256 128 Z"/><path fill="none" stroke="#e2702a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" d="M204 306 C206 278 219 262 228 240 C235 221 243 208 256 206 C269 208 277 221 284 240 C293 262 306 278 308 306"/></g></svg><b id="sym">ANARK</b></a>
+  <p id="barNow"><b id="barCap"></b> <span id="barChange"></span></p>
+  <button type="button" class="copy" id="barCopy"><code id="barCa" dir="ltr"></code><span data-t="copy"></span></button>
+  <a class="btn" data-buy rel="noopener">pump.fun</a>
+</aside>
 <script type="module" src="app.js"></script>
+<noscript><style>#wall,#coin,#letter{display:none}</style></noscript>
 </body>
 </html>
