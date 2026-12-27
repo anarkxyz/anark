@@ -4,7 +4,7 @@ import { decodeCurve, due } from '../collector/check.mjs';
 import { curveOf } from '../collector/curve.mjs';
 import { toRow } from '../collector/listen.mjs';
 import { build } from '../collector/report.mjs';
-import { clean } from '../site/feed.js';
+import { clean, pools } from '../site/feed.js';
 import { LANGS, pick, strings } from '../site/i18n.js';
 import { parseLines } from '../collector/store.mjs';
 
@@ -39,13 +39,22 @@ test('counts empty and graduated coins once', () => {
   const r = build(
     [L('1', 'Dog', 'a', 1), L('2', 'Dog', 'b', 2), L('3', 'Cat', 'a', 3), L('3', 'Cat', 'a', 3)],
     [{ t: 0, mint: '1', age: 60, sol: 0.2 }, { t: 0, mint: '1', age: 60, sol: 0.2 }, { t: 0, mint: '2', age: 60, sol: 9 }, { t: 0, mint: '3', age: 60, sol: 0, complete: true }, { t: 0, mint: '3', age: 3, sol: 0 }]);
-  assert.deepEqual([r.checked, r.empty, r.graduated, r.names], [3, 1, 1, ['Dog', 'Cat']]);
+  assert.deepEqual([r.checked, r.empty, r.graduated], [3, 1, 1]);
 });
 
 test('drops names that should not be shown', () => {
   assert.equal(clean('Hitler Coin'), null);
   assert.equal(clean('buy at t.me/x'), null);
   assert.equal(clean(' Baby  Dog '), 'Baby Dog');
+});
+
+test('reads new pools, skips plain money and repeats, marks only fresh ones', () => {
+  const p = (id, name, at) => ({ id, attributes: { name, pool_created_at: at } });
+  const seen = new Set(), json = { data: [p('a', 'FETUP / WBNB', '2026-12-27T10:00:05Z'), p('b', 'WETH / USDC 0.05%', '2026-12-27T10:00:05Z'), p('c', 'old / ETH', '2026-12-27T09:00:00Z')] };
+  const since = Date.parse('2026-12-27T10:00:00Z');
+  assert.deepEqual(pools(json, 'Base', since, seen), [{ name: 'FETUP', from: 'Base', fresh: true }, { name: 'old', from: 'Base', fresh: false }]);
+  assert.deepEqual(pools(json, 'Base', since, seen), []);
+  assert.deepEqual(pools(null, 'Base', since, seen), []);
 });
 
 test('follows the browser language', () => {

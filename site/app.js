@@ -5,7 +5,8 @@ import { start } from './scene.js';
 
 const $ = (id) => document.getElementById(id);
 const store = { get: () => { try { return localStorage.getItem('lang'); } catch { return null; } }, set: (v) => { try { if (v) localStorage.setItem('lang', v); else localStorage.removeItem('lang'); } catch { /* private mode */ } } };
-const record = await fetch('data/record.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => null);
+const json = (f) => fetch(`data/${f}.json`, { cache: 'no-cache' }).then((r) => r.json()).catch(() => null);
+const [record, names] = await Promise.all([json('record'), json('names')]);
 const wanted = navigator.languages ?? [navigator.language];
 let chosen = new URLSearchParams(location.search).get('lang') ?? store.get(); // null means: follow the browser
 let lang = pick(chosen, wanted);
@@ -80,17 +81,19 @@ function place() {
     y += 1.1 * s;
   });
 }
-function add(name) {
+function add(name, from) {
   const li = document.createElement('li');
-  const inner = document.createElement('span'); inner.textContent = name; li.append(inner); li.style.setProperty('--y', -.5); li.style.setProperty('--s', 1); li.style.setProperty('--o', 0);
+  const inner = document.createElement('span'); inner.textContent = name; li.dataset.name = name; li.append(inner);
+  if (from) { const tag = document.createElement('small'); tag.textContent = from; inner.append(tag); } li.style.setProperty('--y', -.5); li.style.setProperty('--s', 1); li.style.setProperty('--o', 0);
   $('names').prepend(li); rows.unshift(li);
   while (rows.length > 14) rows.pop().remove();
   li.getBoundingClientRect(); place();
 }
-[...new Set((record?.names ?? []).map(clean).filter(Boolean))].slice(0, 13).reverse().forEach(add);
+(names ?? []).filter(([n]) => clean(n)).slice(0, 13).reverse().forEach(([n, from]) => add(n, from));
 paint();
 listen({
-  onCoin: (name) => { count++; $('n').textContent = count.toLocaleString(lang); if (name) add(name); },
+  onCount: (k) => { count += k; $('n').textContent = count.toLocaleString(lang); },
+  onName: (name, from) => { if (name && !rows.some((li) => li.dataset.name === name)) add(name, from); },
   onState: (ok) => { if (online !== ok) { online = ok; $('live').textContent = ok || count ? t.live : t.old; } },
 });
 
