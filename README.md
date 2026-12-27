@@ -11,7 +11,8 @@ A hooded stranger stands in the middle of the market and reads the numbers out l
 - **Inside the hood:** names of real coins as they launch, live, on six networks.
 - **The numbers:** what a study of 15.2 million pump.fun coins found.
 - **The wall:** about once an hour the site looks at the market, picks one number it can back up and complains about it.
-- **The coin:** once it exists, its address, market cap and 24-hour line. Until then the page says there isn't one.
+- **The notes:** ten things nobody here says out loud. Each one can be posted from the page.
+- **The coin:** address, market cap and 24-hour line, straight from public data. Hidden until `site/config.js` has an address.
 
 It opens in the visitor's browser language. There are 14.
 
@@ -39,7 +40,7 @@ npm test
 
 Sources: [PumpPortal](https://pumpportal.fun) for pump.fun launches, [GeckoTerminal](https://www.geckoterminal.com) for new pools and the 24-hour line, [DexScreener](https://dexscreener.com) for the coin's price, Solana itself for balances. The study is [Meme Coin Factories, arXiv 2609.10246](https://arxiv.org/html/2609.10246v1).
 
-Nothing here holds a wallet or trades.
+Nothing here holds a wallet or trades. If a number looks wrong, open an issue with the mint address.
 
 ## License
 

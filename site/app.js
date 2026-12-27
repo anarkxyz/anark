@@ -5,6 +5,7 @@ import { start } from './scene.js';
 import { chart, follow, isAddress, money, percent } from './coin.js';
 import { coinWords } from './coin-text.js';
 import { letter } from './letter.js';
+import { notes } from './notes.js';
 import { sentence, wallWords } from './wall-text.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,6 +22,22 @@ function ago(ms) {
   const min = Math.min(0, Math.round((ms - Date.now()) / 60000)), f = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
   return min > -60 ? f.format(min, 'minute') : min > -1440 ? f.format(Math.round(min / 60), 'hour') : f.format(Math.round(min / 1440), 'day');
 }
+// The newest line writes itself, word by word, the first time it is seen.
+function write(el, text) {
+  if (el.ariaLabel === text) return;
+  el.ariaLabel = text; el.role = 'text';
+  const parts = /^(zh|ja)$/.test(lang) ? [...text] : text.split(/(?<=\s)/);
+  el.replaceChildren(...parts.map((p) => Object.assign(document.createElement('i'), { textContent: p, ariaHidden: 'true' })));
+  [...$('fact').children, ...$('grumble').children].forEach((w, i) => w.style.setProperty('--d', `${i * (parts.length > 24 ? 45 : 90)}ms`));
+}
+function paintNotes() {
+  const w = notes(lang);
+  $('notesTitle').textContent = w.title;
+  w.list.forEach((text, i) => {
+    const a = flyers[i], q = new URLSearchParams({ text, url: 'https://anark.xyz' });
+    a.href = `https://x.com/intent/post?${q}`; a.firstChild.textContent = text; a.lastChild.textContent = w.post;
+  });
+}
 function paintWall() {
   const lines = (Array.isArray(wall) ? wall : []).map((l) => ({ ...l, ...sentence(l, lang) })).filter((l) => l.fact);
   $('wall').hidden = !lines.length;
@@ -28,7 +45,7 @@ function paintWall() {
   const w = wallWords(lang);
   $('wallTitle').textContent = w.title; $('wallNote').textContent = w.note;
   $('wallTime').dateTime = new Date(lines[0].t).toISOString(); $('wallTime').textContent = ago(lines[0].t);
-  $('fact').textContent = lines[0].fact; $('grumble').textContent = lines[0].grumble;
+  write($('fact'), lines[0].fact); write($('grumble'), lines[0].grumble);
   $('older').replaceChildren(...lines.slice(1, 7).map((l) => {
     const li = document.createElement('li'), time = document.createElement('time'), p = document.createElement('p'), em = document.createElement('em');
     time.dateTime = new Date(l.t).toISOString(); time.textContent = ago(l.t); em.textContent = l.grumble;
@@ -39,7 +56,7 @@ function paintWall() {
 
 function paint() {
   t = strings(lang);
-  paintWall(); paintCoin();
+  paintWall(); paintNotes(); paintCoin();
   const [dear, ...lines] = letter(lang);
   $('dear').textContent = dear;
   $('letterText').replaceChildren(...lines.map((s) => Object.assign(document.createElement('p'), { textContent: s })));
@@ -64,6 +81,12 @@ function paint() {
     $('own').textContent = t.own.replace('{date}', date).replace('{n}', record.checked.toLocaleString(lang)).replace('{p}', p);
   }
 }
+const flyers = Array.from({ length: 10 }, () => {
+  const li = document.createElement('li'), a = document.createElement('a');
+  a.target = '_blank'; a.rel = 'noopener'; a.append(document.createElement('span'), document.createElement('small'));
+  li.append(a); $('flyers').append(li);
+  return a;
+});
 const items = [['', ''], ...LANGS].map(([code, name]) => {
   const b = document.createElement('button');
   b.type = 'button'; b.role = 'menuitemradio'; b.dataset.code = code; b.title = name;
@@ -100,8 +123,8 @@ const plot = chart($('chart'), {
 function paintCoin() {
   const w = coinWords(lang);
   document.querySelectorAll('[data-c]').forEach((el) => { el.textContent = w[el.dataset.c]; });
-  $('coinTitle').textContent = address ? w.title : w.none; $('coinLead').textContent = address ? w.risk : w.fake;
-  $('coinLive').hidden = !address;
+  $('coinTitle').textContent = w.title; $('coinLead').textContent = w.risk;
+  $('coin').hidden = $('coinLive').hidden = !address;
   if (!address) return;
   $('coinNow').hidden = $('stats').hidden = $('barNow').hidden = !coin; $('coinWait').hidden = coin !== null;
   if (!coin) return;
@@ -134,13 +157,18 @@ if (address) {
 
 // 1 of 100 creators, 58.6 of 100 coins
 function grid(id, full) {
-  $(id).innerHTML = Array.from({ length: 100 }, (_, i) => {
-    const f = Math.max(0, Math.min(1, full - i));
-    return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="off" cx="50" cy="50" r="44"/>${f ? `<clipPath id="${id}${i}"><rect width="${6 + 88 * f}" height="100"/></clipPath><circle class="on" cx="50" cy="50" r="46" clip-path="url(#${id}${i})"/>` : ''}</svg>`;
-  }).join('');
+  // One drawing per grid: a hundred separate ones are slow to paint.
+  const dots = Array.from({ length: 100 }, (_, i) => {
+    const f = Math.max(0, Math.min(1, full - i)), x = (i % 10) * 107 + 50, y = Math.floor(i / 10) * 107 + 50;
+    return `<circle class="off" cx="${x}" cy="${y}" r="44"/>${f ? `<g${f < 1 ? ` clip-path="url(#${id}c)"` : ''}><circle class="on" cx="${x}" cy="${y}" r="46"/></g>${f < 1 ? `<clipPath id="${id}c"><rect x="${x - 50}" y="${y - 50}" width="${6 + 88 * f}" height="100"/></clipPath>` : ''}` : ''}`;
+  });
+  $(id).innerHTML = `<svg viewBox="0 0 1063 1063" aria-hidden="true">${dots.join('')}</svg>`;
 }
 grid('g1', 1); grid('g2', 58.6);
 const seen = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('lit'); seen.unobserve(e.target); } }), { threshold: .45 });
+const stuck = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('lit'); stuck.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' });
+flyers.forEach((a) => stuck.observe(a.parentElement));
+stuck.observe(document.querySelector('.fresh'));
 for (const id of ['g1', 'g2']) { [...$(id).querySelectorAll('.on')].forEach((c, i) => c.style.setProperty('--d', `${i * 22}ms`)); seen.observe($(id)); }
 addEventListener('resize', () => place());
 

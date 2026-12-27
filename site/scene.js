@@ -89,10 +89,11 @@ export async function start(canvas, section) {
   texture(1, emblem, 'tEmblem', 2048, 2048);
   texture(2, figure, 'tFigure', 2048, 2048);
 
-  let W = 0, H = 0, size = 0, cx = 0, cy = 0;
+  let W = 0, H = 0, size = 0, cx = 0, cy = 0, top = 0, run = 1, quality = 1;
   const word = document.createElement('canvas');
   function layout() {
-    const dpr = Math.min(devicePixelRatio || 1, innerWidth < 800 ? 2 : 1.6);
+    const dpr = Math.max(.8, Math.min(devicePixelRatio || 1, innerWidth < 800 ? 2 : 1.6) * quality);
+    top = section.getBoundingClientRect().top + scrollY; run = section.offsetHeight - innerHeight;
     W = canvas.width = Math.round(canvas.clientWidth * dpr); H = canvas.height = Math.round(canvas.clientHeight * dpr);
     const tall = W / H < 1.05;
     size = tall ? Math.min(W * .98, H * .56) : Math.min(H * .88, W * .52);
@@ -122,11 +123,15 @@ export async function start(canvas, section) {
   let mx = .5, my = .3, lx = .5, ly = .3, touched = false, first = 0;
   addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { touched = true; mx = e.clientX / innerWidth; my = e.clientY / innerHeight; } }, { passive: true });
   const ease = (x) => x * x * (3 - 2 * x), clamp = (x) => Math.max(0, Math.min(1, x));
+  const tag = section.querySelector('.tag'), cue = section.querySelector('.cue');
+  let eased = null, last = 0, inside = null;
   function draw(ms) {
     const t = still ? 0 : ms / 1000;
     if (!first) first = ms;
-    const run = section.offsetHeight - innerHeight;
-    const s = clamp(-section.getBoundingClientRect().top / run), dive = clamp(s / .55);
+    // A wheel moves in steps; the camera glides between them.
+    const aim = clamp((scrollY - top) / run), dt = Math.min(100, ms - last); last = ms;
+    eased = still || eased === null ? aim : eased + (aim - eased) * (1 - Math.exp(-dt / 70));
+    const s = eased, dive = clamp(s / .55);
     if (!touched && !still) { mx = .5 + Math.sin(t * .35) * .26; my = .34 + Math.cos(t * .27) * .1; }
     lx += (mx - lx) * .05; ly += (my - ly) * .05;
     const z = Math.exp(ease(dive) * Math.log(26)), calm = 1 - ease(clamp(dive * 1.4));
@@ -140,12 +145,27 @@ export async function start(canvas, section) {
     gl.uniform1f(u.time, t); gl.uniform1f(u.fade, ease(clamp((dive - .5) / .38)));
     gl.uniform1f(u.on, still ? 1 : ease(clamp((ms - first) / 900)));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    section.style.setProperty('--dive', dive.toFixed(3));
-    section.classList.toggle('in', s > .52);
-    return s;
+    tag.style.opacity = cue.style.opacity = clamp(1 - dive * 5).toFixed(3);
+    if (inside !== s > .52) section.classList.toggle('in', inside = s > .52);
   }
-  addEventListener('resize', () => { layout(); draw(performance.now()); });
-  layout();
+  // Phones fire resize when the address bar slides away; only a real change of size is worth a new layout.
+  let seenW = 0, seenH = 0;
+  const fit = () => {
+    if (canvas.clientWidth === seenW && canvas.clientHeight === seenH) { run = section.offsetHeight - innerHeight; return; }
+    seenW = canvas.clientWidth; seenH = canvas.clientHeight; layout(); draw(performance.now());
+  };
+  addEventListener('resize', fit);
+  seenW = canvas.clientWidth; seenH = canvas.clientHeight; layout();
   if (still) { draw(1e6); addEventListener('scroll', () => draw(1e6), { passive: true }); return; }
-  (function loop(ms) { if (section.getBoundingClientRect().bottom > 0) draw(ms); requestAnimationFrame(loop); })(performance.now());
+  // Draws only while the scene is on screen. A machine that cannot keep up gets fewer pixels, not fewer frames.
+  let raf = 0, before = 0, slow = 0, n = 0;
+  function loop(ms) {
+    const gap = ms - before; before = ms;
+    if (gap < 200 && ++n > 30) { slow += gap > 24 ? 1 : 0; if (n === 90) { if (slow > 40 && quality > .5) { quality -= .25; layout(); } n = slow = 0; } }
+    draw(ms); raf = requestAnimationFrame(loop);
+  }
+  new IntersectionObserver(([e]) => {
+    if (e.isIntersecting && !raf) { before = 0; n = slow = 0; raf = requestAnimationFrame(loop); }
+    if (!e.isIntersecting && raf) { cancelAnimationFrame(raf); raf = 0; }
+  }).observe(section);
 }

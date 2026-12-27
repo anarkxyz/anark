@@ -6,6 +6,7 @@ import { choose, facts, FITS } from '../collector/wall.mjs';
 import { isAddress, line, money, percent, summary } from '../site/coin.js';
 import { COIN_LANGS, coinWords } from '../site/coin-text.js';
 import { letter, LETTER_LANGS } from '../site/letter.js';
+import { NOTE_LANGS, notes } from '../site/notes.js';
 import { sentence, wallWords, WALL_LANGS } from '../site/wall-text.js';
 import { toRow } from '../collector/listen.mjs';
 import { build } from '../collector/report.mjs';
@@ -91,6 +92,11 @@ test('the wall says only what the numbers support', () => {
   const list = facts({ coins: Array.from({ length: 24 }, (_, i) => coin(i < 5 ? 'Dog' : `c${i}`, i < 4 ? 'w' : `w${i}`)), minutes: 4, opened: [{ x: 'Base', n: 3, m: 5 }], again: { n: 50, t: 60 } });
   assert.deepEqual(list.map((f) => f.k), ['empty', 'copy', 'wallet', 'rate']);
   assert.deepEqual(list[1].v, { x: 'Dog', n: 5, m: 4 });
+});
+
+test('ten notes in every language, no em dashes', () => {
+  assert.deepEqual([...NOTE_LANGS].sort(), LANGS.map(([c]) => c).sort());
+  for (const l of NOTE_LANGS) { const n = notes(l); assert.equal(n.list.length, 10); assert.ok(n.title && n.post && n.list.every(Boolean) && !/[\u2013\u2014]/.test(JSON.stringify(n)), l); }
 });
 
 test('the letter is whole in every language, with no em dashes anywhere', () => {
