@@ -125,7 +125,7 @@ const plot = chart($('chart'), {
 function paintCoin() {
   const w = coinWords(lang);
   document.querySelectorAll('[data-c]').forEach((el) => { el.textContent = w[el.dataset.c]; });
-  $('coinTitle').textContent = w.title; $('coinLead').textContent = w.risk;
+  $('coinTitle').textContent = w.title; $('coinLead').textContent = w.call;
   $('coin').hidden = $('coinLive').hidden = !address;
   if (!address) return;
   $('coinNow').hidden = $('stats').hidden = $('barNow').hidden = !coin; $('coinWait').hidden = coin === undefined || Boolean(coin);
