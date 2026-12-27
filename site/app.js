@@ -47,7 +47,12 @@ function paint() {
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.querySelector('meta[name=description]').content = t.desc;
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t[el.dataset.t]; });
-  $('langNow').textContent = lang.toUpperCase(); $('langBtn').ariaLabel = `${t.lang}: ${LANGS.find(([c]) => c === lang)[1]}`;
+  $('langNow').textContent = lang.toUpperCase(); $('langBtn').ariaLabel = `${t.lang}: ${new Intl.DisplayNames([lang], { type: 'language' }).of(lang)}`;
+  // Language names are written in the language you are reading, in its own alphabetical order.
+  const say = new Intl.DisplayNames([lang], { type: 'language' });
+  for (const b of items.slice(1)) { const n = say.of(b.dataset.code); b.textContent = n[0].toLocaleUpperCase(lang) + n.slice(1); }
+  items.splice(1, items.length, ...items.slice(1).sort((a, b) => a.textContent.localeCompare(b.textContent, lang)));
+  $('langMenu').append(...items);
   items[0].textContent = t.auto;
   items.forEach((b) => { b.ariaChecked = String(b.dataset.code === (chosen ? lang : '')); });
   $('n').textContent = count.toLocaleString(lang);
@@ -61,7 +66,7 @@ function paint() {
 }
 const items = [['', ''], ...LANGS].map(([code, name]) => {
   const b = document.createElement('button');
-  b.type = 'button'; b.role = 'menuitemradio'; b.dataset.code = code; b.textContent = name; if (code) b.lang = code;
+  b.type = 'button'; b.role = 'menuitemradio'; b.dataset.code = code; b.title = name;
   b.onclick = () => { chosen = code || null; store.set(chosen); lang = pick(chosen, wanted); paint(); menu(false); $('langBtn').focus(); };
   $('langMenu').append(b);
   return b;
